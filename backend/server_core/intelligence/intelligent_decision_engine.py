@@ -122,6 +122,17 @@ class IntelligentDecisionEngine(LegacyParameterOptimizers):
         except ValueError:
             pass
 
+        # A CIDR / IP network segment (e.g. 10.100.0.0/24) is a network target,
+        # not an unknown host: it must receive the network-discovery / pentest
+        # attack pattern rather than the web fallback. Without this, a CIDR
+        # falls through to TargetType.UNKNOWN and produces a degraded, near-empty
+        # attack chain (the profile_target empty-session / short-chain failure).
+        try:
+            ipaddress.ip_network(target_lower, strict=False)
+            return TargetType.NETWORK_HOST
+        except ValueError:
+            pass
+
         domain_hint = target_lower
         if parsed and parsed.hostname:
             domain_hint = parsed.hostname.lower()

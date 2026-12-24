@@ -800,6 +800,24 @@ class TestIndexedProposal:
         # The lead candidate is a network tool for a network host.
         assert cands[0]["tool"].startswith(("nmap", "masscan", "rustscan"))
 
+    def test_cidr_profile_is_network_target_with_full_chain(self, real_ctrl):
+        # A CIDR segment (e.g. 10.100.0.0/24) must be treated as a network
+        # target and receive the network-discovery / pentest pattern, never
+        # the web fallback that yields a degraded, near-empty chain. This is
+        # the regression guard for the profile_target empty/short-chain bug.
+        r = real_ctrl.profile_target("10.100.0.0/24", objective="comprehensive")
+        assert r["success"], r
+        assert r["session_id"], "profile_target must return a session_id for a CIDR"
+        assert r["target_profile"]["target_type"] == "network_host"
+        # The chain must be populated (not the 2-step web fallback).
+        steps = r["attack_chain"]["steps"]
+        assert len(steps) >= 4, f"CIDR chain too short: {len(steps)}"
+        # Lead candidates must be network tools, not web tools.
+        prop = real_ctrl.propose_next_step(r["session_id"])
+        assert prop["success"] and prop["completed"] is False
+        cands = prop["candidates"]
+        assert cands and cands[0]["tool"].startswith(("nmap", "masscan", "rustscan"))
+
     def test_web_profile_returns_indexed_candidates(self, real_ctrl):
         r = real_ctrl.profile_target(
             "https://target.example.invalid", objective="comprehensive"

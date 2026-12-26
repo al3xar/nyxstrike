@@ -74,11 +74,17 @@ def profile_target():
     data = _read_body()
     start = time.time()
     try:
+        # The MCP bridge sends session_id="" (empty string) on a fresh audit,
+        # not None. Treat empty/whitespace as "no session" so the controller
+        # creates a new one instead of refreshing a phantom empty-keyed session.
+        _sid = data.get("session_id")
+        if isinstance(_sid, str) and not _sid.strip():
+            _sid = None
         result = _get_controller().profile_target(
             target=data.get("target", ""),
             objective=data.get("objective", "comprehensive"),
             planner_mode=data.get("planner_mode"),
-            session_id=data.get("session_id"),
+            session_id=_sid,
         )
         return jsonify(_wrap(result, result, start))
     except Exception as exc:

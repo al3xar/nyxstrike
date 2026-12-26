@@ -202,6 +202,19 @@ class TestProfileTarget:
         assert r2["session_id"] == sid
         assert r2["attack_chain"]["steps"][0]["status"] == STATUS_PROPOSED
 
+    def test_empty_session_id_creates_new_session(self):
+        # The MCP bridge sends session_id="" (empty string) on a fresh audit,
+        # not None. The blueprint must normalise it to None so the controller
+        # creates a new session instead of refreshing a phantom ""-keyed one
+        # (which returned an empty session_id and broke propose/chain_report).
+        ctrl, sf = _make_controller()
+        r = ctrl.profile_target("10.0.0.0/24", objective="comprehensive", session_id="")
+        assert r["success"], r
+        assert r["session_id"], "empty session_id must still create a real session"
+        # and the created session must be usable by propose_next_step
+        prop = ctrl.propose_next_step(r["session_id"])
+        assert prop["success"], prop
+
 
 # ---------------------------------------------------------------------------
 # propose_next_step (the "plan" half — MUST NOT execute)

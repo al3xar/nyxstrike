@@ -827,6 +827,13 @@ class PlanAndApproveController:
         if not target:
             return {"success": False, "error": "target is required", "return_code": 1}
 
+        # The MCP bridge sends session_id="" (empty string) on a fresh audit,
+        # not None. Normalise empty/whitespace to None so a fresh audit always
+        # creates a real session instead of refreshing a phantom ""-keyed one
+        # (which returned an empty session_id and broke propose/chain_report).
+        if isinstance(session_id, str) and not session_id.strip():
+            session_id = None
+
         try:
             profile = self.decision_engine.analyze_target(target)
             chain = self.decision_engine.create_attack_chain(

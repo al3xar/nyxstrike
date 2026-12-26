@@ -1782,7 +1782,12 @@ def _default_step_executor() -> Callable[[str, Dict[str, Any], Optional[str]], D
     """In-process dispatcher mirroring the decision-engine smart-scan path."""
 
     def _executor(tool: str, params: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
-        from flask import current_app, LocalProxy
+        from flask import current_app
+        # LocalProxy lives in werkzeug.local, not the flask public namespace in
+        # Flask 3.x — `from flask import LocalProxy` raises ImportError, which
+        # broke every execute_step call ("flask LocalProxy import bug") and
+        # forced the agent off the plan-and-approve contract onto raw tool calls.
+        from werkzeug.local import LocalProxy
 
         app = current_app._get_current_object() if isinstance(current_app, LocalProxy) else current_app
         from backend.server_api.ops.vulnerability_intelligence import (
